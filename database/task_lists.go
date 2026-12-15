@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -233,9 +234,16 @@ func (d *Database) ListMainTaskPeek(parentDir string) ([]MainTaskPeekRow, error)
 // GetMainTask retrieves a single main task by ID along with its subtask rows.
 // Returns ErrNotFound if the ID does not exist or is not a main task.
 func (d *Database) GetMainTask(id string) (TaskRow, []TaskRow, error) {
+	return queryMainTask(context.Background(), d.db, id)
+}
+
+func queryMainTask(ctx context.Context, querier interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, id string) (TaskRow, []TaskRow, error) {
 	var mainRow TaskRow
 	var isDone int
-	err := d.db.QueryRow(
+	err := querier.QueryRowContext(ctx,
 		`SELECT id, task_list_id, parent_task_id, position, description, is_done, due_date, recurrence
 		 FROM tasks WHERE id = ? AND task_list_id IS NOT NULL`, id,
 	).Scan(&mainRow.Id, &mainRow.TaskListId, &mainRow.ParentTaskId, &mainRow.Position,
@@ -249,7 +257,7 @@ func (d *Database) GetMainTask(id string) (TaskRow, []TaskRow, error) {
 	mainRow.IsDone = isDone != 0
 
 	// Fetch subtasks ordered by position.
-	sqlRows, err := d.db.Query(
+	sqlRows, err := querier.QueryContext(ctx,
 		`SELECT id, task_list_id, parent_task_id, position, description, is_done, due_date, recurrence
 		 FROM tasks WHERE parent_task_id = ? ORDER BY position`, id,
 	)

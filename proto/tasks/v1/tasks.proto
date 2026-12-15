@@ -8,6 +8,7 @@ service TaskListService {
   rpc CreateTaskList (CreateTaskListRequest) returns (CreateTaskListResponse);
   rpc GetTaskList (GetTaskListRequest) returns (GetTaskListResponse);
   rpc GetMainTask (GetMainTaskRequest) returns (GetMainTaskResponse);
+  rpc CompleteTask (CompleteTaskRequest) returns (CompleteTaskResponse);
   rpc ListTaskLists (ListTaskListsRequest) returns (ListTaskListsResponse);
   rpc ListMainTaskPeek (ListMainTaskPeekRequest) returns (ListMainTaskPeekResponse);
   rpc ListUpcomingMainTasks (ListUpcomingMainTasksRequest) returns (ListUpcomingMainTasksResponse);
@@ -118,6 +119,26 @@ message GetMainTaskRequest {
 
 message GetMainTaskResponse {
   MainTask main_task = 1;
+}
+
+message CompleteTaskRequest {
+  string task_list_id = 1;
+  string task_id = 2;
+  // UTC calendar date (YYYY-MM-DD) of the occurrence to complete, when known.
+  optional string expected_due_date = 3;
+}
+
+message CompleteTaskResponse {
+  enum Outcome {
+    OUTCOME_UNSPECIFIED = 0;
+    COMPLETED = 1;
+    DELETED = 2;
+    NO_CHANGE = 3;
+  }
+
+  Outcome outcome = 1;
+  // Present if the task still exists in the specified list.
+  MainTask task = 2;
 }
 
 message ListUpcomingMainTasksRequest {

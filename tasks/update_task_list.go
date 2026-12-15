@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -159,18 +158,12 @@ func advanceRecurringTasks(domainTasks, existingTasks []MainTask) error {
 			continue
 		}
 
-		// Parse the current due_date as the reference point for advancement.
-		parsed, err := time.Parse("2006-01-02", task.DueDate)
+		next, err := nextTaskDueDate(task.Recurrence, task.DueDate)
 		if err != nil {
-			return fmt.Errorf("task %s: cannot parse due_date %q: %w", task.Id, task.DueDate, err)
-		}
-
-		next, err := ComputeNextDueDate(task.Recurrence, parsed)
-		if err != nil {
-			return err
+			return fmt.Errorf("task %s: %w", task.Id, err)
 		}
 		domainTasks[i].IsDone = false
-		domainTasks[i].DueDate = next.Format("2006-01-02")
+		domainTasks[i].DueDate = next
 	}
 	return nil
 }
