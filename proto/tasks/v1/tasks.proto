@@ -139,6 +139,8 @@ message CompleteTaskResponse {
   Outcome outcome = 1;
   // Present if the task still exists in the specified list.
   MainTask task = 2;
+  // Present after a change. An empty string represents the root directory.
+  optional string parent_dir = 3;
 }
 
 message ListUpcomingMainTasksRequest {

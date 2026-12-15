@@ -2,6 +2,8 @@ package tasks_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -11,11 +13,15 @@ import (
 )
 
 func TestCompleteTask_ConcurrentOccurrence(t *testing.T) {
-	srv := tasks.NewTaskServer(tasks.ResolvedTempDir(t), tasks.NewTestDB(t), tasks.NopLogger())
+	dataDir := tasks.ResolvedTempDir(t)
+	if err := os.Mkdir(filepath.Join(dataDir, "Work"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	srv := tasks.NewTaskServer(dataDir, tasks.NewTestDB(t), tasks.NopLogger())
 	ctx := context.Background()
 	dueDate := "2026-01-01"
 	created, err := srv.CreateTaskList(ctx, &pb.CreateTaskListRequest{
-		Title: "Recurring", IsAutoDelete: true,
+		Title: "Recurring", ParentDir: "Work", IsAutoDelete: true,
 		Tasks: []*pb.MainTask{
 			{Description: "Recurring task", DueDate: dueDate, Recurrence: "FREQ=DAILY",
 				SubTasks: []*pb.SubTask{{Description: "Done subtask", IsDone: true}, {Description: "Open subtask"}}},
@@ -51,6 +57,16 @@ func TestCompleteTask_ConcurrentOccurrence(t *testing.T) {
 			t.Fatal(got.err)
 		}
 		outcomes[got.resp.GetOutcome()]++
+		switch got.resp.GetOutcome() {
+		case pb.CompleteTaskResponse_COMPLETED:
+			if got.resp.ParentDir == nil || got.resp.GetParentDir() != "Work" {
+				t.Fatalf("wanted parent directory Work after completion, got %v", got.resp)
+			}
+		case pb.CompleteTaskResponse_NO_CHANGE:
+			if got.resp.ParentDir != nil {
+				t.Fatalf("wanted no parent directory after a no-op, got %v", got.resp)
+			}
+		}
 		task := got.resp.GetTask()
 		if task == nil || task.IsDone || task.DueDate != "2026-01-02" ||
 			len(task.SubTasks) != 1 || task.SubTasks[0].Id != list.Tasks[0].SubTasks[1].Id {
@@ -91,6 +107,12 @@ func TestCompleteTask_AutoDeleteAndRetry(t *testing.T) {
 		got, err := srv.CompleteTask(ctx, req)
 		if err != nil || got.GetOutcome() != want || got.GetTask() != nil {
 			t.Fatalf("wanted %v with no task, got %v, %v", want, got, err)
+		}
+		if want == pb.CompleteTaskResponse_DELETED && (got.ParentDir == nil || got.GetParentDir() != "") {
+			t.Fatalf("wanted explicitly present root directory after deletion, got %v", got)
+		}
+		if want == pb.CompleteTaskResponse_NO_CHANGE && got.ParentDir != nil {
+			t.Fatalf("wanted no parent directory after a no-op, got %v", got)
 		}
 	}
 	req.ExpectedDueDate = nil

@@ -26,7 +26,7 @@ func (s *TaskServer) CompleteTask(ctx context.Context, req *pb.CompleteTaskReque
 		}
 	}
 
-	task, subtasks, changed, err := s.db.CompleteTask(ctx, listID, taskID, req.ExpectedDueDate, nextTaskDueDate)
+	task, subtasks, parentDir, err := s.db.CompleteTask(ctx, listID, taskID, req.ExpectedDueDate, nextTaskDueDate)
 	switch {
 	case errors.Is(err, database.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("main task not found"))
@@ -43,7 +43,8 @@ func (s *TaskServer) CompleteTask(ctx context.Context, req *pb.CompleteTaskReque
 	if task != nil {
 		resp.Task = mainTaskToProto(singleTaskRowToMainTask(*task, subtasks))
 	}
-	if changed {
+	if parentDir != nil {
+		resp.ParentDir = parentDir
 		resp.Outcome = pb.CompleteTaskResponse_COMPLETED
 		if task == nil {
 			resp.Outcome = pb.CompleteTaskResponse_DELETED
