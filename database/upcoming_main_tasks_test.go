@@ -46,13 +46,21 @@ func TestListUpcomingMainTasks_FilterAndOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []database.UpcomingMainTaskRow{
-		{TaskId: "a-today", TaskListId: "nested", Title: "Today A", DueDate: "2026-10-04"},
-		{TaskId: "z-today", TaskListId: "root", Title: "Today Z", DueDate: "2026-10-04"},
-		{TaskId: "recurring", TaskListId: "nested", Title: "Recurring", DueDate: "2026-10-05", IsRecurring: true},
-		{TaskId: "future", TaskListId: "root", Title: "Next year", DueDate: "2027-01-01"},
+		{TaskId: "a-today", TaskListId: "nested", TaskListTitle: "Nested", ParentDir: "Work/Projects", Title: "Today A", DueDate: "2026-10-04"},
+		{TaskId: "z-today", TaskListId: "root", TaskListTitle: "Root", Title: "Today Z", DueDate: "2026-10-04"},
+		{TaskId: "recurring", TaskListId: "nested", TaskListTitle: "Nested", ParentDir: "Work/Projects", Title: "Recurring", DueDate: "2026-10-05", IsRecurring: true},
+		{TaskId: "future", TaskListId: "root", TaskListTitle: "Root", Title: "Next year", DueDate: "2027-01-01"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
+	}
+
+	got, err = db.ListUpcomingMainTasks(context.Background(), "2026-10-03")
+	wantWithOverdue := append([]database.UpcomingMainTaskRow{
+		{TaskId: "overdue", TaskListId: "root", TaskListTitle: "Root", DueDate: "2026-10-03"},
+	}, want...)
+	if err != nil || !reflect.DeepEqual(got, wantWithOverdue) {
+		t.Fatalf("earlier cutoff: got %+v, err %v, want %+v", got, err, wantWithOverdue)
 	}
 
 	// Results must reflect task completion and deletion on subsequent requests.

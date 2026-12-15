@@ -77,7 +77,7 @@ func TestProperty_FolderCascadeDeleteRemovesAllDBRows(t *testing.T) {
 
 		// Create 1-2 task lists in that folder
 		numTaskLists := rapid.IntRange(1, 2).Draw(rt, "numTaskLists")
-		taskListIDs := make([]string, 0, numTaskLists)
+		taskListIds := make([]string, 0, numTaskLists)
 		for i := 0; i < numTaskLists; i++ {
 			title := folderNameGen().Draw(rt, fmt.Sprintf("taskListTitle-%d", i))
 			resp, err := taskSrv.CreateTaskList(ctx, &taskspb.CreateTaskListRequest{
@@ -91,7 +91,7 @@ func TestProperty_FolderCascadeDeleteRemovesAllDBRows(t *testing.T) {
 			if err != nil {
 				rt.Fatalf("CreateTaskList[%d] failed: %v", i, err)
 			}
-			taskListIDs = append(taskListIDs, resp.TaskList.Id)
+			taskListIds = append(taskListIds, resp.TaskList.Id)
 		}
 
 		// Delete the folder
@@ -114,7 +114,7 @@ func TestProperty_FolderCascadeDeleteRemovesAllDBRows(t *testing.T) {
 		}
 
 		// Verify: all task lists return NotFound via GetTaskList
-		for _, id := range taskListIDs {
+		for _, id := range taskListIds {
 			_, err := taskSrv.GetTaskList(ctx, &taskspb.GetTaskListRequest{Id: id})
 			if err == nil {
 				rt.Fatalf("GetTaskList(%q) should return error after folder deletion", id)

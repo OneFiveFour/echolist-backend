@@ -5,13 +5,15 @@ import (
 	"fmt"
 )
 
-// UpcomingMainTaskRow contains only the fields needed for a task notification.
+// UpcomingMainTaskRow contains the display fields for a main task with a due date.
 type UpcomingMainTaskRow struct {
-	TaskId      string
-	TaskListId  string
-	Title       string
-	DueDate     string
-	IsRecurring bool
+	TaskId        string
+	TaskListId    string
+	TaskListTitle string
+	ParentDir     string
+	Title         string
+	DueDate       string
+	IsRecurring   bool
 }
 
 // ListUpcomingMainTasks returns uncompleted main tasks across all folders with
@@ -19,12 +21,13 @@ type UpcomingMainTaskRow struct {
 // date. Dates in this format sort chronologically without timezone conversion.
 func (d *Database) ListUpcomingMainTasks(ctx context.Context, fromDate string) ([]UpcomingMainTaskRow, error) {
 	sqlRows, err := d.db.QueryContext(ctx, `
-		SELECT id, task_list_id, description, due_date, COALESCE(recurrence, '') <> ''
-		FROM tasks
-		WHERE task_list_id IS NOT NULL
-		  AND is_done = 0
-		  AND due_date >= ?
-		ORDER BY due_date, id`, fromDate)
+		SELECT t.id, t.task_list_id, tl.title, tl.parent_dir,
+		       t.description, t.due_date, COALESCE(t.recurrence, '') <> ''
+		FROM tasks AS t
+		JOIN task_lists AS tl ON tl.id = t.task_list_id
+		WHERE t.is_done = 0
+		  AND t.due_date >= ?
+		ORDER BY t.due_date, t.id`, fromDate)
 	if err != nil {
 		return nil, fmt.Errorf("query upcoming main tasks: %w", err)
 	}
@@ -33,7 +36,10 @@ func (d *Database) ListUpcomingMainTasks(ctx context.Context, fromDate string) (
 	rows := make([]UpcomingMainTaskRow, 0)
 	for sqlRows.Next() {
 		var row UpcomingMainTaskRow
-		if err := sqlRows.Scan(&row.TaskId, &row.TaskListId, &row.Title, &row.DueDate, &row.IsRecurring); err != nil {
+		if err := sqlRows.Scan(
+			&row.TaskId, &row.TaskListId, &row.TaskListTitle, &row.ParentDir,
+			&row.Title, &row.DueDate, &row.IsRecurring,
+		); err != nil {
 			return nil, fmt.Errorf("scan upcoming main task: %w", err)
 		}
 		rows = append(rows, row)

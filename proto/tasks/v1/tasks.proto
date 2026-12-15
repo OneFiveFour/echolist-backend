@@ -122,7 +122,7 @@ message GetMainTaskResponse {
 
 message ListUpcomingMainTasksRequest {
   // Required inclusive cutoff: a UTC calendar date in YYYY-MM-DD format.
-  // Clients should send today's UTC date to retrieve upcoming tasks.
+  // An earlier date includes overdue tasks from that date onward.
   string from_date = 1;
 }
 
@@ -132,9 +132,13 @@ message UpcomingMainTask {
   // Stored UTC calendar date in YYYY-MM-DD format; no timezone conversion.
   string due_date = 3;
   // ID of the task list containing this main task.
-  string tasklist_id = 4;
+  string task_list_id = 4;
   // Always populated: true when the task has a non-empty recurrence rule.
   optional bool is_recurring = 5;
+  // Title of the task list containing this main task.
+  string task_list_title = 6;
+  // Relative folder path. An empty string represents the root directory.
+  string parent_dir = 7;
 }
 
 message ListUpcomingMainTasksResponse {

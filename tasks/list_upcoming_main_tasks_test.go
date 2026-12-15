@@ -146,11 +146,13 @@ func TestListUpcomingMainTasks_HttpContract(t *testing.T) {
 				return
 			}
 			want := []map[string]any{
-				{"taskId": taskId, "tasklistId": "list", "title": "Call dentist", "dueDate": dueDate, "isRecurring": false},
-				{"taskId": "recurring", "tasklistId": "list", "title": "Daily task", "dueDate": dueDate, "isRecurring": true},
+				{"taskId": taskId, "taskListId": "list", "title": "Call dentist", "dueDate": dueDate, "isRecurring": false,
+					"taskListTitle": "List", "parentDir": "Work/Projects"},
+				{"taskId": "recurring", "taskListId": "list", "title": "Daily task", "dueDate": dueDate, "isRecurring": true,
+					"taskListTitle": "List", "parentDir": "Work/Projects"},
 			}
 			if !reflect.DeepEqual(got.Tasks, want) {
-				t.Fatalf("expected only notification fields %v, got %v", want, got.Tasks)
+				t.Fatalf("expected task display fields %v, got %v", want, got.Tasks)
 			}
 		})
 	}
@@ -174,7 +176,8 @@ func TestListUpcomingMainTasks_HttpContract(t *testing.T) {
 	if len(response.GetTasks()) != 2 {
 		t.Fatalf("expected two upcoming tasks, got %v", response.GetTasks())
 	}
-	if got := response.GetTasks()[0]; got.GetTaskId() != taskId || got.GetTasklistId() != "list" {
+	if got := response.GetTasks()[0]; got.GetTaskId() != taskId || got.GetTaskListId() != "list" ||
+		got.GetTaskListTitle() != "List" || got.GetParentDir() != "Work/Projects" {
 		t.Fatalf("unexpected task/list association: %v", got)
 	}
 	for i, want := range []bool{false, true} {
