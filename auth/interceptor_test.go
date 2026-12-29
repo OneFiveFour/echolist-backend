@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	notesv1 "echolist-backend/proto/gen/notes/v1"
-	"echolist-backend/proto/gen/notes/v1/notesv1connect"
 	authv1 "echolist-backend/proto/gen/auth/v1"
 	"echolist-backend/proto/gen/auth/v1/authv1connect"
+	notesv1 "echolist-backend/proto/gen/notes/v1"
+	"echolist-backend/proto/gen/notes/v1/notesv1connect"
 	"pgregory.net/rapid"
 )
 
@@ -19,12 +19,12 @@ import (
 type contextCapturingNotesHandler struct {
 	notesv1connect.UnimplementedNoteServiceHandler
 	capturedUsername string
-	capturedOk      bool
+	capturedOk       bool
 }
 
-func (h *contextCapturingNotesHandler) ListNotes(ctx context.Context, _ *notesv1.ListNotesRequest) (*notesv1.ListNotesResponse, error) {
+func (h *contextCapturingNotesHandler) GetNote(ctx context.Context, _ *notesv1.GetNoteRequest) (*notesv1.GetNoteResponse, error) {
 	h.capturedUsername, h.capturedOk = UsernameFromContext(ctx)
-	return &notesv1.ListNotesResponse{}, nil
+	return &notesv1.GetNoteResponse{}, nil
 }
 
 // authHeaderInterceptor is a client-side interceptor that sets the Authorization header.
@@ -93,9 +93,9 @@ func TestProperty5_ValidTokenPassesInterceptor(t *testing.T) {
 		captureHandler.capturedOk = false
 		captureHandler.capturedUsername = ""
 
-		_, err = client.ListNotes(context.Background(), &notesv1.ListNotesRequest{})
+		_, err = client.GetNote(context.Background(), &notesv1.GetNoteRequest{})
 		if err != nil {
-			rt.Fatalf("ListNotes should succeed with valid token, got error: %v", err)
+			rt.Fatalf("GetNote should succeed with valid token, got error: %v", err)
 		}
 
 		if !captureHandler.capturedOk {
@@ -128,7 +128,7 @@ func TestProperty6_InvalidTokensRejected(t *testing.T) {
 			connect.WithInterceptors(authHeaderInterceptor("Bearer "+invalidToken)),
 		)
 
-		_, err := client.ListNotes(context.Background(), &notesv1.ListNotesRequest{})
+		_, err := client.GetNote(context.Background(), &notesv1.GetNoteRequest{})
 		if err == nil {
 			rt.Fatal("expected error for invalid token, got nil")
 		}
@@ -199,7 +199,7 @@ func TestInterceptor_MissingAuthHeader(t *testing.T) {
 	// No auth header interceptor — sends request without Authorization
 	client := notesv1connect.NewNoteServiceClient(http.DefaultClient, server.URL)
 
-	_, err := client.ListNotes(context.Background(), &notesv1.ListNotesRequest{})
+	_, err := client.GetNote(context.Background(), &notesv1.GetNoteRequest{})
 	if err == nil {
 		t.Fatal("expected error for missing auth header, got nil")
 	}
@@ -221,7 +221,7 @@ func TestInterceptor_MalformedAuthHeader(t *testing.T) {
 		connect.WithInterceptors(authHeaderInterceptor("Token some-value")),
 	)
 
-	_, err := client.ListNotes(context.Background(), &notesv1.ListNotesRequest{})
+	_, err := client.GetNote(context.Background(), &notesv1.GetNoteRequest{})
 	if err == nil {
 		t.Fatal("expected error for malformed auth header, got nil")
 	}
@@ -252,7 +252,7 @@ func TestInterceptor_ExpiredToken(t *testing.T) {
 		connect.WithInterceptors(authHeaderInterceptor("Bearer "+token)),
 	)
 
-	_, err = client.ListNotes(context.Background(), &notesv1.ListNotesRequest{})
+	_, err = client.GetNote(context.Background(), &notesv1.GetNoteRequest{})
 	if err == nil {
 		t.Fatal("expected error for expired token, got nil")
 	}
@@ -260,7 +260,6 @@ func TestInterceptor_ExpiredToken(t *testing.T) {
 		t.Fatalf("expected Unauthenticated, got %v: %v", connect.CodeOf(err), err)
 	}
 }
-
 
 // Property 8: Auth interceptor rejects non-access tokens
 // For any valid refresh token, using it as the Authorization bearer token for
@@ -289,7 +288,7 @@ func TestProperty_InterceptorRejectsRefreshTokens(t *testing.T) {
 			connect.WithInterceptors(authHeaderInterceptor("Bearer "+refreshToken)),
 		)
 
-		_, err = client.ListNotes(context.Background(), &notesv1.ListNotesRequest{})
+		_, err = client.GetNote(context.Background(), &notesv1.GetNoteRequest{})
 		if err == nil {
 			rt.Fatal("expected error when using refresh token on protected endpoint, got nil")
 		}

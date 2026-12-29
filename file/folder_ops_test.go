@@ -259,21 +259,9 @@ func TestUpdateFolder_RenameUpdatesParentDir(t *testing.T) {
 		t.Fatalf("UpdateFolder failed: %v", err)
 	}
 
-	// Verify: ListNotes("NewName") returns the note
-	notesResp, err := noteSrv.ListNotes(ctx, &notespb.ListNotesRequest{ParentDir: "NewName"})
-	if err != nil {
-		t.Fatalf("ListNotes NewName failed: %v", err)
-	}
-	if len(notesResp.Notes) != 1 {
-		t.Fatalf("expected 1 note in NewName, got %d", len(notesResp.Notes))
-	}
-	if notesResp.Notes[0].Title != "RenameNote" {
-		t.Fatalf("expected note title 'RenameNote', got %q", notesResp.Notes[0].Title)
-	}
+	assertListedNote(t, fileSrv, ctx, "NewName", "RenameNote")
 
-	// Verify: ListNotes("OldName") returns empty (folder doesn't exist on disk anymore)
-	// After rename, OldName dir doesn't exist, so ListNotes would fail with NotFound.
-	// We verify by checking the directory doesn't exist.
+	// Verify the old directory no longer exists.
 	oldDirPath := filepath.Join(dataDir, "OldName")
 	if _, err := os.Stat(oldDirPath); !os.IsNotExist(err) {
 		t.Fatalf("expected OldName directory to not exist, got err: %v", err)
@@ -346,40 +334,38 @@ func TestUpdateFolder_NestedSubfoldersRename(t *testing.T) {
 		t.Fatalf("UpdateFolder Docs->Documents failed: %v", err)
 	}
 
-	// Verify: ListNotes("Documents") returns the note that was in "Docs"
-	notesResp, err := noteSrv.ListNotes(ctx, &notespb.ListNotesRequest{ParentDir: "Documents"})
-	if err != nil {
-		t.Fatalf("ListNotes Documents failed: %v", err)
-	}
-	if len(notesResp.Notes) != 1 {
-		t.Fatalf("expected 1 note in Documents, got %d", len(notesResp.Notes))
-	}
-	if notesResp.Notes[0].Title != "DocsNote" {
-		t.Fatalf("expected note title 'DocsNote', got %q", notesResp.Notes[0].Title)
-	}
+	assertListedNote(t, fileSrv, ctx, "Documents", "DocsNote")
 
-	// Verify: ListNotes("Documents/Reports") returns the note that was in "Docs/Reports"
-	notesResp2, err := noteSrv.ListNotes(ctx, &notespb.ListNotesRequest{ParentDir: "Documents/Reports"})
-	if err != nil {
-		t.Fatalf("ListNotes Documents/Reports failed: %v", err)
-	}
-	if len(notesResp2.Notes) != 1 {
-		t.Fatalf("expected 1 note in Documents/Reports, got %d", len(notesResp2.Notes))
-	}
-	if notesResp2.Notes[0].Title != "ReportNote" {
-		t.Fatalf("expected note title 'ReportNote', got %q", notesResp2.Notes[0].Title)
-	}
+	assertListedNote(t, fileSrv, ctx, "Documents/Reports", "ReportNote")
 
-	// Verify: ListNotes("Docs") - directory doesn't exist anymore
+	// Verify the old parent directory no longer exists.
 	oldDocsPath := filepath.Join(dataDir, "Docs")
 	if _, err := os.Stat(oldDocsPath); !os.IsNotExist(err) {
 		t.Fatalf("expected Docs directory to not exist, got err: %v", err)
 	}
 
-	// Verify: ListNotes("Docs/Reports") - directory doesn't exist anymore
+	// Verify the old subdirectory no longer exists.
 	oldReportsPath := filepath.Join(dataDir, "Docs", "Reports")
 	if _, err := os.Stat(oldReportsPath); !os.IsNotExist(err) {
 		t.Fatalf("expected Docs/Reports directory to not exist, got err: %v", err)
+	}
+}
+
+func assertListedNote(t *testing.T, fileSrv *file.FileServer, ctx context.Context, parentDir, title string) {
+	t.Helper()
+	resp, err := fileSrv.ListFiles(ctx, &filev1.ListFilesRequest{ParentDir: parentDir})
+	if err != nil {
+		t.Fatalf("ListFiles(%q) failed: %v", parentDir, err)
+	}
+
+	var noteTitles []string
+	for _, entry := range resp.Entries {
+		if entry.ItemType == filev1.ItemType_ITEM_TYPE_NOTE {
+			noteTitles = append(noteTitles, entry.Title)
+		}
+	}
+	if len(noteTitles) != 1 || noteTitles[0] != title {
+		t.Fatalf("ListFiles(%q): expected one note titled %q, got %q", parentDir, title, noteTitles)
 	}
 }
 

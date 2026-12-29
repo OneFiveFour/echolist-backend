@@ -2,10 +2,8 @@ package notes_test
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"unicode/utf8"
 
@@ -148,18 +146,6 @@ func TestProperty_NotePathTraversalPrevention(t *testing.T) {
 		code := connect.CodeOf(err)
 		if code != connect.CodeInvalidArgument && code != connect.CodeNotFound {
 			rt.Fatalf("CreateNote(%q): expected InvalidArgument or NotFound, got %v", traversal, code)
-		}
-
-		// ListNotes with traversal parent_dir
-		_, err = srv.ListNotes(ctx, &pb.ListNotesRequest{
-			ParentDir: traversal,
-		})
-		if err == nil {
-			rt.Fatalf("ListNotes should reject traversal path %q", traversal)
-		}
-		code = connect.CodeOf(err)
-		if code != connect.CodeInvalidArgument && code != connect.CodeNotFound {
-			rt.Fatalf("ListNotes(%q): expected InvalidArgument or NotFound, got %v", traversal, code)
 		}
 	})
 }
@@ -350,76 +336,6 @@ func TestProperty_NoteDeleteThenGetReturnsNotFound(t *testing.T) {
 		}
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			rt.Fatalf("expected CodeNotFound, got %v", connect.CodeOf(err))
-		}
-	})
-}
-
-// Feature: test-suite-sqlite-rewrite, Property 17: ListNotes Parent Dir Filtering
-// Validates: Requirements 8.1
-func TestProperty_ListNotesParentDirFiltering(t *testing.T) {
-	rapid.Check(t, func(rt *rapid.T) {
-		dataDir := notes.ResolvedTempDir(t)
-		srv := notes.NewNotesServer(dataDir, notes.NewTestDB(t), notes.NopLogger())
-		ctx := context.Background()
-
-		// Generate 2-3 unique directory names
-		numDirs := rapid.IntRange(2, 3).Draw(rt, "numDirs")
-		dirs := make([]string, numDirs)
-		for i := 0; i < numDirs; i++ {
-			for {
-				dir := nameGen().Draw(rt, fmt.Sprintf("dir-%d", i))
-				// Ensure uniqueness
-				unique := true
-				for j := 0; j < i; j++ {
-					if strings.EqualFold(dirs[j], dir) {
-						unique = false
-						break
-					}
-				}
-				if unique {
-					dirs[i] = dir
-					break
-				}
-			}
-		}
-
-		// Create directories on disk
-		for _, dir := range dirs {
-			if err := os.MkdirAll(filepath.Join(dataDir, dir), 0o755); err != nil {
-				rt.Fatalf("failed to create dir %q: %v", dir, err)
-			}
-		}
-
-		// Create notes in each directory (1-2 per dir)
-		expectedCounts := make(map[string]int)
-		for _, dir := range dirs {
-			numNotes := rapid.IntRange(1, 2).Draw(rt, fmt.Sprintf("numNotes-%s", dir))
-			for j := 0; j < numNotes; j++ {
-				name := nameGen().Draw(rt, fmt.Sprintf("name-%s-%d", dir, j))
-				content := contentGen().Draw(rt, fmt.Sprintf("content-%s-%d", dir, j))
-				_, err := srv.CreateNote(ctx, &pb.CreateNoteRequest{
-					Title:     name,
-					Content:   content,
-					ParentDir: dir,
-				})
-				if err != nil {
-					rt.Fatalf("CreateNote in %q failed: %v", dir, err)
-				}
-				expectedCounts[dir]++
-			}
-		}
-
-		// Verify each directory returns only its own notes
-		for _, dir := range dirs {
-			listResp, err := srv.ListNotes(ctx, &pb.ListNotesRequest{
-				ParentDir: dir,
-			})
-			if err != nil {
-				rt.Fatalf("ListNotes(%q) failed: %v", dir, err)
-			}
-			if len(listResp.Notes) != expectedCounts[dir] {
-				rt.Fatalf("ListNotes(%q): expected %d, got %d", dir, expectedCounts[dir], len(listResp.Notes))
-			}
 		}
 	})
 }

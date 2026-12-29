@@ -192,15 +192,19 @@ func TestProperty_FolderRenameUpdatesParentDir(t *testing.T) {
 			rt.Fatalf("UpdateFolder failed: %v", err)
 		}
 
-		// Verify: ListNotes(newName) returns the notes
-		notesResp, err := noteSrv.ListNotes(ctx, &notespb.ListNotesRequest{
-			ParentDir: newName,
-		})
+		// Verify ListFiles returns the notes in the renamed folder.
+		filesResp, err := fileSrv.ListFiles(ctx, &filev1.ListFilesRequest{ParentDir: newName})
 		if err != nil {
-			rt.Fatalf("ListNotes(%q) failed: %v", newName, err)
+			rt.Fatalf("ListFiles(%q) failed: %v", newName, err)
 		}
-		if len(notesResp.Notes) != numNotes {
-			rt.Fatalf("ListNotes(%q): expected %d notes, got %d", newName, numNotes, len(notesResp.Notes))
+		noteCount := 0
+		for _, entry := range filesResp.Entries {
+			if entry.ItemType == filev1.ItemType_ITEM_TYPE_NOTE {
+				noteCount++
+			}
+		}
+		if noteCount != numNotes {
+			rt.Fatalf("ListFiles(%q): expected %d notes, got %d", newName, numNotes, noteCount)
 		}
 
 		// Verify: old folder dir doesn't exist on disk

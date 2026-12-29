@@ -36,7 +36,6 @@ notes/                   — Note CRUD with UUID registry
   update_note.go         — UpdateNote (registry lookup → atomic overwrite)
   get_note.go            — GetNote (registry lookup → read file)
   delete_note.go         — DeleteNote (registry remove + file delete)
-  list_notes.go          — ListNotes (directory scan)
   registry.go            — JSON-based id→filePath registry (.note_id_registry.json)
   uuid.go                — UUIDv4 generation & validation
   title.go               — Title extraction from note filenames
@@ -57,7 +56,7 @@ common/                  — Shared utilities
 proto/                   — Protobuf definitions and generated code
   auth/v1/auth.proto     — AuthService (Login, RefreshToken)
   file/v1/file.proto     — FileService (CreateFolder, ListFiles, UpdateFolder, DeleteFolder)
-  notes/v1/notes.proto   — NoteService (CreateNote, ListNotes, GetNote, UpdateNote, DeleteNote)
+  notes/v1/notes.proto   — NoteService (CreateNote, GetNote, UpdateNote, DeleteNote)
   tasks/v1/tasks.proto   — TaskListService (CRUD for task lists)
   gen/                   — Generated Go code (DO NOT edit manually)
   buf.yaml               — Buf lint (STANDARD) and breaking (FILE) config

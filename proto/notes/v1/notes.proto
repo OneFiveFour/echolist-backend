@@ -6,7 +6,6 @@ option go_package = "echolist-backend/proto/gen/notes/v1;notesv1";
 
 service NoteService {
   rpc CreateNote (CreateNoteRequest) returns (CreateNoteResponse);
-  rpc ListNotes (ListNotesRequest) returns (ListNotesResponse);
   rpc GetNote (GetNoteRequest) returns (GetNoteResponse);
   rpc UpdateNote (UpdateNoteRequest) returns (UpdateNoteResponse);
   rpc DeleteNote (DeleteNoteRequest) returns (DeleteNoteResponse);
@@ -24,12 +23,6 @@ message CreateNoteResponse {
   Note note = 1;
 }
 
-message ListNotesRequest {
-  // Relative path to the parent directory. Empty string for root.
-  // Must not start with "/", must not contain ".." segments.
-  string parent_dir = 1;
-}
-
 message Note {
   string id = 1;
   string title = 2;
@@ -37,10 +30,6 @@ message Note {
   int64 updated_at = 4;
   // Relative path to the parent directory. Empty string for root.
   string parent_dir = 5;
-}
-
-message ListNotesResponse {
-  repeated Note notes = 1;
 }
 
 message GetNoteRequest {
